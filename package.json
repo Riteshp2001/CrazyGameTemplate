@@ -1,0 +1,15 @@
+{
+  "name": "survive-60s",
+  "version": "1.0.0",
+  "description": "Crazy Game Template ",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "dev":   "npx serve . -p 8000"
+  },
+  "devDependencies": {
+    "terser": "^5.36.0",
+    "lightningcss": "^1.29.1",
+    "html-minifier-terser": "^7.2.0"
+  }
+}

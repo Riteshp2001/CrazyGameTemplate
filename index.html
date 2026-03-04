@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Survive 10</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a1a;
+      color: #fff;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ── Loading Screen ── */
+    #loading-screen {
+      position: fixed; inset: 0;
+      background: linear-gradient(135deg, #1a1a3e 0%, #0d0d2b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease;
+    }
+    #loading-screen h1 { font-size: 3rem; margin-bottom: 1.5rem; letter-spacing: 4px; color: #00d2ff; }
+    #loading-bar-bg {
+      width: 320px; height: 20px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 10px; overflow: hidden;
+      border: 1px solid rgba(0,210,255,0.3);
+    }
+    #loading-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+      width: 0%;
+      transition: width 0.3s ease;
+      border-radius: 10px;
+    }
+    #loading-text { margin-top: 1rem; font-size: 0.9rem; opacity: 0.7; }
+
+    /* ── Main Canvas ── */
+    #game-canvas {
+      display: block;
+      background: #0a0a1a;
+    }
+
+    /* ── HUD ── */
+    #hud {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 100;
+    }
+    .hud-box {
+      background: rgba(0,0,0,0.55);
+      border: 1px solid rgba(0,210,255,0.25);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 1rem;
+      font-weight: bold;
+      backdrop-filter: blur(4px);
+    }
+    #score-box { color: #00d2ff; }
+    #lives-box { color: #ff6b6b; }
+    #wave-box  { color: #ffd93d; }
+
+    /* ── Side Buttons ── */
+    #side-ui {
+      position: fixed; top: 60px; right: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 100;
+    }
+    .side-btn {
+      padding: 8px 14px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(0,210,255,0.35);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .side-btn:hover { background: rgba(0,210,255,0.2); }
+
+    /* ── Overlay Screens (Game Over / Pause / Win) ── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+      gap: 20px;
+    }
+    .overlay.active { display: flex; }
+    .overlay h2 { font-size: 2.5rem; letter-spacing: 3px; }
+    .overlay p  { font-size: 1.1rem; opacity: 0.8; }
+    .overlay-btn {
+      padding: 14px 40px;
+      background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 20px rgba(0,210,255,0.3);
+    }
+    .overlay-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(0,210,255,0.5); }
+
+    /* ── Mobile D-Pad ── */
+    #dpad {
+      position: fixed; bottom: 30px; left: 30px;
+      display: none;
+      z-index: 100;
+    }
+    #dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(3, 54px);
+      gap: 4px;
+    }
+    .dpad-btn {
+      background: rgba(0,210,255,0.15);
+      border: 1px solid rgba(0,210,255,0.4);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s;
+    }
+    .dpad-btn:active { background: rgba(0,210,255,0.45); }
+    .dpad-blank { background: transparent; border: none; }
+
+    @media (max-width: 600px) {
+      #dpad { display: block; }
+      #side-ui { top: auto; bottom: 30px; right: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ LOADING SCREEN ══ -->
+<div id="loading-screen">
+  <h1>SURVIVE 10</h1>
+  <div id="loading-bar-bg"><div id="loading-bar"></div></div>
+  <p id="loading-text">Initializing…</p>
+</div>
+
+<!-- ══ HUD ══ -->
+<div id="hud">
+  <div class="hud-box" id="score-box">Score: <span id="score-val">0</span></div>
+  <div class="hud-box" id="wave-box">Wave: <span id="wave-val">1</span> / 10</div>
+  <div class="hud-box" id="lives-box">❤ <span id="lives-val">3</span></div>
+</div>
+
+<!-- ══ SIDE BUTTONS ══ -->
+<div id="side-ui">
+  <button class="side-btn" id="btn-ad">🎬 Free Revive</button>
+  <button class="side-btn" id="btn-save">💾 Save</button>
+  <button class="side-btn" id="btn-pause">⏸ Pause</button>
+</div>
+
+<!-- ══ GAME CANVAS ══ -->
+<canvas id="game-canvas"></canvas>
+
+<!-- ══ MOBILE D-PAD ══ -->
+<div id="dpad">
+  <div id="dpad-grid">
+    <div class="dpad-blank"></div>
+    <button class="dpad-btn" id="dpad-up">▲</button>
+    <div class="dpad-blank"></div>
+    <button class="dpad-btn" id="dpad-left">◀</button>
+    <div class="dpad-blank"></div>
+    <button class="dpad-btn" id="dpad-right">▶</button>
+    <div class="dpad-blank"></div>
+    <button class="dpad-btn" id="dpad-down">▼</button>
+    <div class="dpad-blank"></div>
+  </div>
+</div>
+
+<!-- ══ GAME OVER OVERLAY ══ -->
+<div class="overlay" id="overlay-gameover">
+  <h2 style="color:#ff6b6b">GAME OVER</h2>
+  <p>Score: <strong id="final-score">0</strong> &nbsp;|&nbsp; Best: <strong id="best-score">0</strong></p>
+  <button class="overlay-btn" id="btn-restart">Play Again</button>
+</div>
+
+<!-- ══ PAUSE OVERLAY ══ -->
+<div class="overlay" id="overlay-pause">
+  <h2 style="color:#ffd93d">PAUSED</h2>
+  <button class="overlay-btn" id="btn-resume">Resume</button>
+</div>
+
+<!-- ══ WIN OVERLAY ══ -->
+<div class="overlay" id="overlay-win">
+  <h2 style="color:#6bcb77">YOU SURVIVED!</h2>
+  <p>All 10 waves cleared! 🎉</p>
+  <p>Score: <strong id="win-score">0</strong></p>
+  <button class="overlay-btn" id="btn-play-again">Play Again</button>
+</div>
+
+<!-- ══ CrazyGames SDK v3 ══ -->
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+
+<!-- ══ Game Scripts ══ -->
+<script src="js/sdk.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>
